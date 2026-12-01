@@ -1,5 +1,6 @@
 """Offline Stage A template validation; no Azure credentials or deployment."""
 
+import json
 import os
 import shutil
 import subprocess
@@ -138,3 +139,48 @@ def test_unsafe_inventory_is_rejected_offline(bicep, tmp_path, template, params,
     result = snapshot(bicep, tmp_path, template, params | override, resource_group)
     assert result.returncode != 0
     assert error in result.stdout + result.stderr
+
+
+def test_user_operator_has_job_scoped_assignment(bicep, tmp_path):
+    params = {
+        "jobName": "stage-synthetic-job",
+        "approvedOperatorPrincipalId": "00000000-0000-4000-8000-000000000002",
+        "approvedOperatorPrincipalType": "User",
+    }
+    result = snapshot(bicep, tmp_path, "job-operator", params, "stage-synthetic-rg")
+    assert result.returncode == 0, result.stderr + result.stdout
+    document = json.loads((tmp_path / "job-operator.snapshot.json").read_text())
+
+    resources = document["predictedResources"]
+    assignments = [r for r in resources if r["type"] == "Microsoft.Authorization/roleAssignments"]
+    roles = [r for r in resources if r["type"] == "Microsoft.Authorization/roleDefinitions"]
+    assert len(assignments) == len(roles) == 1
+    assignment, role = assignments[0], roles[0]
+    expected_scope = (
+        "/subscriptions/00000000-0000-4000-8000-000000000001"
+        "/resourceGroups/stage-synthetic-rg/providers/Microsoft.App/jobs/stage-synthetic-job"
+    )
+    assert assignment["id"] == (
+        f"{expected_scope}/providers/Microsoft.Authorization/roleAssignments/{assignment['name']}"
+    )
+    assert assignment["properties"]["principalId"] == params["approvedOperatorPrincipalId"]
+    assert assignment["properties"]["principalType"] == "User"
+    assert assignment["properties"]["roleDefinitionId"] == role["id"]
+    assert role["properties"]["type"] == "CustomRole"
+    assert "Microsoft.App/jobs/start/action" in role["properties"]["permissions"][0]["actions"]
+
+
+def test_unsupported_operator_principal_is_rejected(bicep, tmp_path):
+    result = snapshot(
+        bicep,
+        tmp_path,
+        "job-operator",
+        {
+            "jobName": "stage-synthetic-job",
+            "approvedOperatorPrincipalId": "00000000-0000-4000-8000-000000000002",
+            "approvedOperatorPrincipalType": "Device",
+        },
+        "stage-synthetic-rg",
+    )
+    assert result.returncode != 0
+    assert "Device" in result.stderr + result.stdout

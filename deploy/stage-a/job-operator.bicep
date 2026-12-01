@@ -3,11 +3,11 @@ targetScope = 'resourceGroup'
 // Separate from workload promotion: jobs/start/action supports execution template overrides.
 // Only trusted approvers allowed to use the job's runtime identity may receive this grant.
 param jobName string
-@description('Object ID of the explicitly approved reviewer group or execution service principal, not a client ID.')
+@description('Object ID of the explicitly approved user, reviewer group or execution service principal, not a client ID.')
 @minLength(36)
 @maxLength(36)
 param approvedOperatorPrincipalId string
-param approvedOperatorPrincipalType 'Group' | 'ServicePrincipal'
+param approvedOperatorPrincipalType 'User' | 'Group' | 'ServicePrincipal'
 
 resource job 'Microsoft.App/jobs@2025-07-01' existing = {
   name: jobName
