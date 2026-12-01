@@ -1,0 +1,151 @@
+name: Stage A private image release
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact current commit SHA of protected main
+        required: true
+        type: string
+      config_version:
+        description: Approved Stage A configuration version
+        required: true
+        type: string
+
+permissions: {}
+concurrency:
+  group: stage-a-release
+  cancel-in-progress: false
+
+env:
+  EXPECTED_COMMIT: ${{ inputs.source_commit }}
+  CONFIG_VERSION: ${{ inputs.config_version }}
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require existing protected environment and exact source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/stage-a/check-release.sh preflight
+
+  release:
+    needs: preflight
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      id-token: write
+    # Configure reviewers, no self-review or admin bypass, and an exact main
+    # branch-only policy before providing OIDC trust. See check-release.sh.
+    environment: stage-a-release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify review and commit after approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/stage-a/check-release.sh approved
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          version: v0.39.1
+          buildkitd-flags: --debug=false
+          driver-opts: image=moby/buildkit@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+      - name: Install checksum-pinned release tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          stage_dir="$RUNNER_TEMP/stage-a"
+          install -d -m 700 "$stage_dir/bin"
+          cd "$stage_dir"
+          install_tool() {
+            local tool=$1 url=$2 checksum=$3
+            curl --fail --silent --show-error --location --proto '=https' \
+              --max-time 120 "$url" --output "$tool.tar.gz"
+            printf '%s  %s\n' "$checksum" "$tool.tar.gz" | sha256sum --check --status
+            tar -xzf "$tool.tar.gz" -C bin -- "$tool"
+          }
+          install_tool oras \
+            https://github.com/oras-project/oras/releases/download/v1.4.0/oras_1.4.0_linux_amd64.tar.gz \
+            d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
+          install_tool trivy \
+            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
+            bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          printf '%s\n' "$stage_dir/bin" >> "$GITHUB_PATH"
+
+      - name: Build and inspect one OCI image without ACR credentials
+        id: candidate
+        shell: bash
+        env:
+          BUILDX_GIT_INFO: '1'
+          BUILDX_GIT_CHECK_DIRTY: '1'
+        run: |
+          set -euo pipefail
+          stage_dir="$RUNNER_TEMP/stage-a"
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" && -z $(git status --porcelain --untracked-files=all) ]]
+          docker buildx build --platform linux/amd64 \
+            --sbom=generator=docker/buildkit-syft-scanner@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315 \
+            --provenance=mode=min,version=v0.2 --metadata-file "$stage_dir/build.json" \
+            --output "type=oci,tar=false,name=localhost/stage-a:build,dest=$stage_dir/image" \
+            -f deploy/stage-a/Dockerfile .
+          digest=$(jq -er '."containerimage.digest"' "$stage_dir/build.json")
+          image_id=$(bash .github/stage-a/verify-image.sh "$stage_dir/image" "$digest" \
+            "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
+          cd "$stage_dir"
+          # Fresh advisory DB, no ignore file, and include unfixed findings.
+          trivy image --cache-dir "$stage_dir/trivy-cache" --input "$stage_dir/image@$digest" \
+            --scanners vuln --severity HIGH,CRITICAL --ignorefile /dev/null --exit-code 1 \
+            --list-all-pkgs --format json --output vulnerabilities.json
+          jq -e --arg id "$image_id" '
+            .Metadata.ImageID == $id and .Metadata.OS.Family == "alpine" and
+            any(.Results[]; .Class == "os-pkgs" and (.Packages | length) > 0) and
+            any(.Results[]; .Type == "python-pkg" and (.Packages | length) > 0) and
+            all(.Results[]; (.Vulnerabilities | length) == 0)
+          ' vulnerabilities.json >/dev/null
+          jq -cn --arg commit "$GITHUB_SHA" --arg digest "$digest" --arg config "$CONFIG_VERSION" '
+            {schema_version: "stage-a-release-v1", source_commit: $commit, image_digest: $digest, config_version: $config}
+          ' > release.json
+          printf 'release_sha256=%s\nscan_sha256=%s\n' \
+            "$(sha256sum release.json | cut -d ' ' -f 1)" \
+            "$(sha256sum vulnerabilities.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Verify approval and source again before cloud login
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/stage-a/check-release.sh approved
+
+      - name: Exchange GitHub OIDC for an Azure session
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        env:
+          AZURE_CORE_OUTPUT: none
+        with:
+          client-id: ${{ secrets.AOTS_STAGE_A_RELEASE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AOTS_STAGE_A_RELEASE_TENANT_ID }}
+          allow-no-subscriptions: true
+          audience: api://AzureADTokenExchange
+
+      - name: Copy the verified image and attach private release evidence
+        env:
+          ACR_LOGIN_SERVER: ${{ secrets.AOTS_STAGE_A_ACR_LOGIN_SERVER }}
+          ACR_REPOSITORY: ${{ secrets.AOTS_STAGE_A_ACR_REPOSITORY }}
+          AZURE_TENANT_ID: ${{ secrets.AOTS_STAGE_A_RELEASE_TENANT_ID }}
+          EXPECTED_RELEASE_SHA256: ${{ steps.candidate.outputs.release_sha256 }}
+          EXPECTED_SCAN_SHA256: ${{ steps.candidate.outputs.scan_sha256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/stage-a/push-release.sh

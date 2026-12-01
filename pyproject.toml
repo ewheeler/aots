@@ -76,6 +76,8 @@ mccabe = { max-complexity = 22 }
 [tool.mypy]
 python_version = "3.11"
 files = [
+    "scripts/run_alert_consultation_stage_a.py",
+    "scripts/stage_a_azure_blob.py",
     "src/aots_portable_reports/alert_contract.py",
     "src/aots_portable_reports/canonical_artifact.py",
     "src/aots_portable_reports/cli.py",

@@ -2,7 +2,7 @@
 title: "Project Status"
 page-type: project
 audience: "Maintainers, reviewers, and project sponsors"
-status: "Current as of 2026-10-28"
+status: "Stage A runner implemented; Azure evidence pending"
 ---
 
 ## Implemented
@@ -13,6 +13,7 @@ status: "Current as of 2026-10-28"
 - The credential-free dry-run policy chain covers authoritative-feed parsing, identity reconciliation, Country Threat Assessment, Product Decision, lifecycle transitions, suppressed delivery attempts, and V1 Product Facts.
 - V2 contract, canonicalization, synthetic-vector, frozen-V1, identity-retention, and independent root-verification readiness is implemented. Exact evidence belongs to the [Alert Product V2 Readiness Reference](../reference/alert-product-v2-readiness.qmd).
 - Data API (added 2026-10-26): the separate pinned FastAPI service provides read-only catalog discovery, raw forecast hazards, processed exposure, reference datasets, and protected source-file downloads from Azure Blob Storage. Its routes and authentication boundary are in the [Data API reference](../reference/data-api.qmd); it is not part of the root Portable Report Flow.
+- The Stage A consultation runner generates a deterministic synthetic review ZIP locally and provides a managed-identity Azure Blob adapter with version-bound release input, conditional output writes, checksums, and a final result marker. Parameterized infrastructure and a manual release workflow are authored but not deployed or independently verified. See the [Azure Alert Execution Plan](azure-alert-execution-plan.qmd) for remaining gates.
 
 ## Runtime Absent
 

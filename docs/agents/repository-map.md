@@ -49,6 +49,7 @@ The root package owns cross-submodule integration. It should remain artifact-ori
 | `src/aots_portable_reports/local_adapter.py` | Local Snapshot Output Bundle discovery. | `tests/aots_portable_reports/test_publication.py` |
 | `src/aots_portable_reports/publication.py` | Multi-snapshot publication manifest and Quarto index generation. | `tests/aots_portable_reports/test_publication.py` |
 | `src/aots_portable_reports/canonical_artifact.py` | Readiness-only independent verification of restricted V2 canonical bytes, null rejection, identity prefixes, safe manifest paths/checksums, provisional-track normalization, and frozen full-document bytes. It is not a runtime ProductFactSet/PublicationManifest consumer. | `tests/aots_portable_reports/test_alert_product_v2_readiness.py` |
+| `scripts/run_alert_consultation_stage_a.py`, `scripts/stage_a_azure_blob.py`, `deploy/stage-a/`, `.github/workflows/stage-a-release.yml`, `.github/stage-a/` | Synthetic consultation review ZIP, private Blob boundary, offline Azure infrastructure, and manual release checks; deployment, signing, and role denials remain unverified. | `tests/aots_portable_reports/test_stage_a_consultation.py`, `tests/aots_portable_reports/test_alert_consultation_prototypes.py`, `tests/aots_portable_reports/test_stage_a_oci.py`, `tests/aots_portable_reports/test_stage_a_bicep.py` |
 
 `report_wrapper.py` dynamically loads `Ahead-of-the-Storm-DATAPIPELINE/reports.py`. Report calculations remain owned by that submodule; the root wrapper owns adaptation and explicitly named normalization only.
 

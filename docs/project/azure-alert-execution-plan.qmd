@@ -156,6 +156,33 @@ Use ordinary non-HNS GPv2 Blob by default. Enable ADLS Gen2 hierarchical namespa
 - Every consultation disclaimer and evidence classification preserved.
 - Azure output treated as review evidence, not profile approval, Alert Parity, certification, or permission to send.
 
+### Implemented Runner And Remaining Proof
+
+`scripts/run_alert_consultation_stage_a.py` wraps the existing generator without Snowflake, recipient, queue, or provider dependencies. `python -m scripts.run_alert_consultation_stage_a local <new-file.zip>` creates a deterministic synthetic review archive and refuses to replace an existing file. `deploy/stage-a/Dockerfile` packages the same runner and its pinned dependencies; building an image is not deployment evidence.
+
+To generate a local OCI archive with an SPDX SBOM and minimal provenance, give the exporter an image name so its in-toto subjects identify the image:
+
+```{.text tabindex="0"}
+mkdir -p build/stage-a-evidence
+docker buildx build --platform linux/amd64 --sbom=true --provenance=mode=min \
+  --output type=oci,name=localhost/aots-stage-a:local,dest=build/stage-a-evidence/image.oci.tar \
+  -f deploy/stage-a/Dockerfile .
+```
+
+Verify the SBOM and provenance subjects against the platform image digest. This local, unsigned build does not establish a clean source revision, protected release, or completed vulnerability scan.
+
+The `azure` mode uses an explicitly selected user-assigned managed identity and requires the `AOTS_STAGE_A_STORAGE_ACCOUNT`, `AOTS_STAGE_A_INPUT_CONTAINER`, `AOTS_STAGE_A_OUTPUT_CONTAINER`, `AOTS_STAGE_A_RELEASE_SHA256`, `AOTS_STAGE_A_RELEASE_VERSION`, and `AOTS_STAGE_A_IDENTITY_CLIENT_ID` environment variables. They contain identifiers, not credentials. Input and output containers must differ. The input object is `releases/<SHA-256>.json`, read at the specified Blob version. Its bytes must match that SHA-256 and contain exactly `schema_version` (`stage-a-release-v1`), a 40-character lowercase Git `source_commit`, an `image_digest` (`sha256:` plus 64 lowercase hex characters), and a bounded `config_version`.
+
+The job generates a ZIP from the committed synthetic inputs, writes it conditionally under `runs/<opaque-run-id>/<SHA-256>/`, and writes `result.json` last. The result binds the release and archive hashes, Blob version and ETag. Success telemetry separately records the result marker's SHA-256, Blob version ID, and ETag; consumers must retrieve that exact marker version and verify its SHA-256 before validating the archive it references. A ZIP or marker without matching success telemetry is not a completed run. Blob versioning is required. Logs contain only bounded status, reason, identifiers, hashes, and duration. The release's claimed image digest and source commit are not independently measured by the runner: protected deployment and separate release evidence must verify them against the executing image before accepting the result.
+
+The offline definitions in `deploy/stage-a/` separate the resource group, foundation, GitHub federation, manual Job, monitoring, and optional operator grant. They require explicit inventory values; compiling them neither grants approval nor proves Azure behavior. The foundation uses authenticated public service endpoints; a private-endpoint or controlled-egress landing zone requires a separately reviewed design.
+
+The manually dispatched `.github/workflows/stage-a-release.yml` builds and scans a candidate before publishing by digest to an approved registry. It checks the release environment and source revision, but environment administration, exact GitHub OIDC subject configuration, federation, and registry permissions require independent setup and review. Its release evidence is **unsigned**; a protected signing trust anchor and independent verification remain open. After approval, a separately authorized publisher must stage the exact release manifest as a versioned input Blob before the Job can reference it.
+
+Job start permission permits overriding the image, command, and environment. The digest in the default Job template is therefore not an enforcement boundary: grant start only to trusted operators, and independently verify the actual execution and release. Test telemetry routing, alert delivery, access denials, retention, and recovery in the approved environment; monitor each execution independently for simultaneous telemetry loss.
+
+The runner is not infrastructure, approval, access-denial evidence, or a successful Azure Stage A execution. Inventory and per-resource ownership approval still precede provisioning; release SBOM and provenance, protected federation, access denials, retention, monitoring and restore/rollback remain unverified. No result authorizes publication or sending.
+
 ### Optional
 
 - Separate pinned browser-capture Job.

@@ -1,0 +1,13 @@
+**
+!deploy/
+!deploy/stage-a/
+!deploy/stage-a/requirements.txt
+!scripts/
+!scripts/__init__.py
+!scripts/build_alert_packaging_consultation.py
+!scripts/run_alert_consultation_stage_a.py
+!scripts/stage_a_azure_blob.py
+!docs/
+!docs/project/
+!docs/project/alert-packaging-consultation/
+!docs/project/alert-packaging-consultation/**

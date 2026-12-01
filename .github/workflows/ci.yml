@@ -25,6 +25,9 @@ jobs:
       - name: Run Python guardrails
         run: uv run --frozen pre-commit run --all-files
 
+      - name: Install Bicep for offline infrastructure tests
+        run: az bicep install --version v0.42.1
+
       - name: Run tests
         run: uv run --frozen pytest
 
