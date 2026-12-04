@@ -49,15 +49,15 @@ jobs:
       actions: read
       deployments: read
       id-token: write
-    # Configure reviewers, no self-review or admin bypass, and an exact main
-    # branch-only policy before providing OIDC trust. See check-release.sh.
+    # Temporary synthetic-pilot waiver: only the authorized owner may release.
+    # Restore independent review after deployment correctness is confirmed.
     environment: stage-a-release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Verify review and commit after approval
+      - name: Verify authorized owner and commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/stage-a/check-release.sh approved
@@ -125,7 +125,7 @@ jobs:
             "$(sha256sum release.json | cut -d ' ' -f 1)" \
             "$(sha256sum vulnerabilities.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
-      - name: Verify approval and source again before cloud login
+      - name: Verify authorized owner and source again before cloud login
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/stage-a/check-release.sh approved

@@ -179,6 +179,14 @@ The offline definitions in `deploy/stage-a/` separate the resource group, founda
 
 The manually dispatched `.github/workflows/stage-a-release.yml` builds and scans a candidate before publishing by digest to an approved registry. It checks the release environment and source revision, but environment administration, exact GitHub OIDC subject configuration, federation, and registry permissions require independent setup and review. Its release evidence is **unsigned**; a protected signing trust anchor and independent verification remain open. After approval, a separately authorized publisher must stage the exact release manifest as a versioned input Blob before the Job can reference it.
 
+::: {#temporary-stage-a-release-review-waiver .callout-warning}
+### Temporary Stage A release-review waiver
+
+For the initial synthetic-only deployment, the owner authorized the `ewheeler` GitHub account to release without a second person's approval. The release is **not independently approved**. The workflow remains restricted to that account, a fresh manual run on the exact protected `main` commit, the `stage-a-release` environment, and the existing scan and digest checks; administrator bypass stays disabled. This exception does not authorize real data, publication, recipients, or sending.
+
+Once deployment correctness is confirmed, **restore before further releases**: reinstate the independent reviewer and self-review prohibition on `stage-a-release`, keep administrator bypass disabled and the exact `main`-only deployment policy, restore the workflow's independent environment-approval checks, and restore `main` protection with one approving pull-request review, stale-review dismissal, last-push approval, administrator enforcement, and no force pushes or deletions. Verify the live settings and record the restoration; do not treat the temporary release as independently reviewed.
+:::
+
 Job start permission permits overriding the image, command, and environment. The digest in the default Job template is therefore not an enforcement boundary: grant start only to trusted operators, and independently verify the actual execution and release. Test telemetry routing, alert delivery, access denials, retention, and recovery in the approved environment; monitor each execution independently for simultaneous telemetry loss.
 
 The runner is not infrastructure, approval, access-denial evidence, or a successful Azure Stage A execution. Inventory and per-resource ownership approval still precede provisioning; release SBOM and provenance, protected federation, access denials, retention, monitoring and restore/rollback remain unverified. No result authorizes publication or sending.
