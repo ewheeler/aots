@@ -2,7 +2,7 @@
 title: "Azure Alert Execution Plan"
 page-type: project
 audience: "Alert product owners, platform engineers, implementers, and operational reviewers"
-status: "Proposed four-stage migration plan; no Azure alert runtime or send path is deployed"
+status: "Synthetic Stage A deployed; acceptance evidence in progress"
 ---
 
 <style>
@@ -26,7 +26,7 @@ The separate [AWS Alert Execution Plan](aws-alert-execution-plan.qmd) remains re
 ::: {.callout-warning}
 ## No-send status
 
-No Azure runtime, subscription registry, queue, provider, attempt ledger, or send path is currently deployed. Each stage below requires its own evidence and approval; passing one stage never authorizes the next.
+The synthetic Stage A consultation Job is deployed without a subscription registry, delivery queue, provider, attempt ledger, or alert send path. Each stage below requires its own evidence and approval; passing one stage never authorizes the next.
 :::
 
 ## Committee-Reviewed Decision
@@ -177,19 +177,19 @@ The job generates a ZIP from the committed synthetic inputs, writes it condition
 
 The offline definitions in `deploy/stage-a/` separate the resource group, foundation, GitHub federation, manual Job, monitoring, and optional operator grant. They require explicit inventory values; compiling them neither grants approval nor proves Azure behavior. The foundation uses authenticated public service endpoints; a private-endpoint or controlled-egress landing zone requires a separately reviewed design.
 
-The manually dispatched `.github/workflows/stage-a-release.yml` builds and scans a candidate before publishing by digest to an approved registry. It checks the release environment and source revision, but environment administration, exact GitHub OIDC subject configuration, federation, and registry permissions require independent setup and review. Its release evidence is **unsigned**; a protected signing trust anchor and independent verification remain open. After approval, a separately authorized publisher must stage the exact release manifest as a versioned input Blob before the Job can reference it.
+The manually dispatched `.github/workflows/stage-a-release.yml` builds and scans a candidate before publishing by digest to an approved registry. It checks independent environment approval and the source revision; environment administration, exact GitHub OIDC subject configuration, federation, and registry permissions require separate setup and review. Its release evidence is **unsigned**: digest checks are not a signing trust anchor. A separately authorized publisher stages the exact release manifest as a versioned input Blob before the Job can reference it.
 
 ::: {#temporary-stage-a-release-review-waiver .callout-warning}
-### Temporary Stage A release-review waiver
+### Initial Stage A review waiver — closed
 
-For the initial synthetic-only deployment, the owner authorized the `ewheeler` GitHub account to release without a second person's approval. The release is **not independently approved**. The workflow remains restricted to that account, a fresh manual run on the exact protected `main` commit, the `stage-a-release` environment, and the existing scan and digest checks; administrator bypass stays disabled. This exception does not authorize real data, publication, recipients, or sending.
+For the initial synthetic-only deployment, the owner authorized one release without a second person's approval. That release is **not independently approved**; the exception did not authorize real data, publication, recipients, or sending.
 
-Once deployment correctness is confirmed, **restore before further releases**: reinstate the independent reviewer and self-review prohibition on `stage-a-release`, keep administrator bypass disabled and the exact `main`-only deployment policy, restore the workflow's independent environment-approval checks, and restore `main` protection with one approving pull-request review, stale-review dismissal, last-push approval, administrator enforcement, and no force pushes or deletions. Verify the live settings and record the restoration; do not treat the temporary release as independently reviewed.
+After three successful synthetic executions and verification of their image references, versioned outputs, and terminal telemetry, independent review was restored on `stage-a-release`, with self-review and administrator bypass disabled and the exact `main`-only deployment policy. The workflow again requires an independent environment approval. `main` requires one approving pull-request review, stale-review dismissal, last-push approval, administrator enforcement, and no force pushes or deletions. These protections apply before further releases.
 :::
 
 Job start permission permits overriding the image, command, and environment. The digest in the default Job template is therefore not an enforcement boundary: grant start only to trusted operators, and independently verify the actual execution and release. Test telemetry routing, alert delivery, access denials, retention, and recovery in the approved environment; monitor each execution independently for simultaneous telemetry loss.
 
-The runner is not infrastructure, approval, access-denial evidence, or a successful Azure Stage A execution. Inventory and per-resource ownership approval still precede provisioning; release SBOM and provenance, protected federation, access denials, retention, monitoring and restore/rollback remain unverified. No result authorizes publication or sending.
+Three synthetic executions succeeded with the published image and versioned manifest; their private archives matched the local synthetic output and their result markers matched separately emitted terminal telemetry. The initial release was owner-authorized under the waiver above, not independently approved, and its evidence is unsigned. Alert delivery, access denials, retention, recovery, rollback, and owner acceptance remain to be verified; no result authorizes publication or sending.
 
 ### Optional
 
