@@ -109,9 +109,16 @@ jobs:
             "$GITHUB_SHA" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY")
           cd "$stage_dir"
           # Fresh advisory DB, no ignore file, and include unfixed findings.
-          trivy image --cache-dir "$stage_dir/trivy-cache" --input "$stage_dir/image@$digest" \
+          if ! trivy image --cache-dir "$stage_dir/trivy-cache" --input "$stage_dir/image@$digest" \
             --scanners vuln --severity HIGH,CRITICAL --ignorefile /dev/null --exit-code 1 \
-            --list-all-pkgs --format json --output vulnerabilities.json
+            --list-all-pkgs --format json --output vulnerabilities.json; then
+            if [[ -s vulnerabilities.json ]]; then
+              jq -r '.Results[]?.Vulnerabilities[]? |
+                [.Severity, .PkgName, .VulnerabilityID, .InstalledVersion, (.FixedVersion // "unfixed")] | @tsv' \
+                vulnerabilities.json
+            fi
+            exit 1
+          fi
           jq -e --arg id "$image_id" '
             .Metadata.ImageID == $id and .Metadata.OS.Family == "alpine" and
             any(.Results[]; .Class == "os-pkgs" and (.Packages | length) > 0) and
