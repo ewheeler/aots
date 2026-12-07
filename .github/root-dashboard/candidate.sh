@@ -82,6 +82,7 @@ read -r image_id platform_digest < image-ids
 # The isolated smoke uses a deliberately public, test-only credential, never a
 # deployment password. The image receives no host data or network access.
 mkdir auth
+chmod 0755 auth
 python3 - <<'PY' > auth/dashboard-auth
 import ctypes
 
@@ -98,7 +99,10 @@ container=$(docker create --pull never --platform linux/amd64 --network none --c
   --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 \
   --mount "type=bind,src=$release_dir/auth,dst=/run/secrets/aots,readonly" "$image_id")
 docker start "$container" >/dev/null
-docker exec -i "$container" python - < "$script_dir/smoke.py" > smoke.json
+if ! docker exec -i "$container" python - < "$script_dir/smoke.py" > smoke.json; then
+  docker inspect --format 'smoke status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "$container" >&2
+  exit 1
+fi
 # Allow the entrypoint time to forward nginx's bounded access outcomes. Do not print either log sink.
 for ((i=0; i<10; i++)); do
   docker logs "$container" > container.log 2>&1
