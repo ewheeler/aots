@@ -6,7 +6,7 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT_REPOSITORY = "ewheeler/aots"
@@ -167,13 +167,14 @@ def run(mode, context):
     opener = build_opener(NoRedirect())
 
     def api(repo, endpoint=""):
-        headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-        if repo == ROOT_REPOSITORY:
-            headers["Authorization"] = f"Bearer {token}"
+        headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28",
+                   "Authorization": f"Bearer {token}"}
         request = Request(f"https://api.github.com/repos/{repo}{endpoint}", headers=headers)
         try:
             with opener.open(request, timeout=15) as response:
                 return json.load(response)
+        except HTTPError as err:
+            raise ValueError(f"Could not read required GitHub API resource: {repo}{endpoint} (HTTP {err.code}).") from err
         except URLError as err:
             raise ValueError(f"Could not read required GitHub API resource: {repo}{endpoint}.") from err
 
