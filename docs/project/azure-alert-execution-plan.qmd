@@ -182,14 +182,14 @@ The manually dispatched `.github/workflows/stage-a-release.yml` builds and scans
 ::: {#temporary-stage-a-release-review-waiver .callout-warning}
 ### Temporary Stage A review waiver
 
-For initial synthetic-only deployment validation, the owner authorized the `ewheeler` account to release without a second person's approval. These releases are **not independently approved**. The workflow requires a fresh manual run by that account on the exact protected `main` commit, the `stage-a-release` environment, and the existing scan and digest checks; administrator bypass remains disabled. This exception does not authorize real data, publication, recipients, or sending.
+For initial synthetic-only deployment validation, the owner authorized the `ewheeler` account to release without a second person's approval. Those releases are **not independently approved**. The exception did not authorize real data, publication, recipients, or sending.
 
-Independent review was restored after the first three verified runs, but alert delivery and a distinct-release rollback remained unverified. Reapply the waiver only to finish the initial synthetic validation. After validation, restore and verify the independent reviewer, self-review prohibition, workflow approval checks, and protected `main` pull-request review rules; keep administrator bypass disabled and the exact `main`-only deployment policy.
+Independent review was restored after the first three verified runs but before alert delivery and distinct-release rollback were verified, so the waiver was reapplied. After those checks passed, independent environment review, the self-review prohibition, and workflow approval checks were restored; administrator bypass remains disabled and the environment allows only `main`. Protected `main` pull-request review rules remain in force.
 :::
 
 Job start permission permits overriding the image, command, and environment. The digest in the default Job template is therefore not an enforcement boundary: grant start only to trusted operators, and independently verify the actual execution and release. Test telemetry routing, alert delivery, access denials, retention, and recovery in the approved environment; monitor each execution independently for simultaneous telemetry loss.
 
-Three synthetic executions succeeded with the published image and versioned manifest; their private archives matched the local synthetic output and their result markers matched separately emitted terminal telemetry. The initial release was owner-authorized under the waiver above, not independently approved, and its evidence is unsigned. Alert delivery, access denials, retention, recovery, rollback, and owner acceptance remain to be verified; no result authorizes publication or sending.
+Three initial synthetic executions and a later distinct-release upgrade and rollback succeeded with their respective pinned images and versioned manifests. Their private archives matched the local synthetic output and their result markers matched separately emitted terminal telemetry. Fourteen individual access checks and a Blob version restore passed; 180-day retention is configured. Both releases were owner-authorized under the waiver above, not independently approved, and their evidence is unsigned. After email verification, the user confirmed receipt of both an action-group test and a controlled failure alert. Reconcile executions independently if telemetry is missing. No result authorizes publication or sending.
 
 ### Optional
 
