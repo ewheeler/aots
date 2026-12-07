@@ -1,0 +1,106 @@
+name: Synthetic forecast private image release
+
+on:
+  workflow_dispatch:
+    inputs:
+      root_commit:
+        description: Exact current commit SHA of protected root main
+        required: true
+        type: string
+      source_commit:
+        description: Exact forecast gitlink SHA, also the named upstream branch tip
+        required: true
+        type: string
+      source_branch:
+        description: Public upstream branch retaining this commit (main or aots-synthetic-...)
+        required: true
+        type: string
+      review_mode:
+        description: Required root environment review policy
+        required: true
+        type: choice
+        default: independent-review
+        options:
+          - independent-review
+          - temporary-owner-waiver
+
+permissions: {}
+concurrency:
+  group: synthetic-forecast-release
+  cancel-in-progress: false
+
+env:
+  EXPECTED_ROOT_COMMIT: ${{ inputs.root_commit }}
+  EXPECTED_SOURCE_COMMIT: ${{ inputs.source_commit }}
+  EXPECTED_SOURCE_BRANCH: ${{ inputs.source_branch }}
+  EXPECTED_REVIEW_MODE: ${{ inputs.review_mode }}
+
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    outputs:
+      policy: ${{ steps.gate.outputs.policy }}
+    # Verify the environment exists before GitHub resolves the release job.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require exact root and source revisions and protected review policy
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          policy=$(python3 .github/root-forecast/gate.py preflight)
+          printf 'policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: preflight
+    if: github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: synthetic-forecast-release
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      id-token: write
+    env:
+      EXPECTED_REVIEW_POLICY: ${{ needs.preflight.outputs.policy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify recorded approval before preparing the candidate
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          review=$(python3 .github/root-forecast/gate.py approved)
+          printf 'review=%s\n' "$review" >> "$GITHUB_OUTPUT"
+      - name: Prepare a separate, clean public checkout and checksum-pinned tools
+        run: bash .github/root-forecast/setup.sh
+      - name: Build, verify, run offline, and scan one OCI candidate
+        id: candidate
+        env:
+          RELEASE_REVIEW: ${{ steps.review.outputs.review }}
+          ACR_LOGIN_SERVER: ${{ secrets.AOTS_SYNTHETIC_FORECAST_ACR_LOGIN_SERVER }}
+        run: bash .github/root-forecast/candidate.sh
+      - name: Publish the exact candidate and private evidence to forecast ACR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AZURE_CLIENT_ID: ${{ secrets.AOTS_SYNTHETIC_FORECAST_RELEASE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AOTS_SYNTHETIC_FORECAST_RELEASE_TENANT_ID }}
+          ACR_LOGIN_SERVER: ${{ secrets.AOTS_SYNTHETIC_FORECAST_ACR_LOGIN_SERVER }}
+          EXPECTED_RELEASE_SHA256: ${{ steps.candidate.outputs.release_sha256 }}
+          EXPECTED_SCAN_SHA256: ${{ steps.candidate.outputs.scan_sha256 }}
+        run: bash .github/root-forecast/publish.sh
