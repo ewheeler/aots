@@ -9,7 +9,7 @@ from pathlib import Path
 
 import check_release as gate
 import verify
-from smoke import CANARIES
+from smoke import AUTH_TOKEN, CANARIES
 
 ROOT = "ab" * 20
 SOURCE = "cd" * 20
@@ -293,6 +293,8 @@ class EvidenceTests(unittest.TestCase):
         bounded = "Synthetic Dash request failed\n" + "\n".join(map(json.dumps, rows))
         log.write_text(bounded, encoding="utf-8")
         verify.privacy(log)
-        log.write_text(bounded + "\n" + CANARIES["cookie"], encoding="utf-8")
-        with self.assertRaisesRegex(ValueError, "disclosed a privacy canary"):
-            verify.privacy(log)
+        for canary in (CANARIES["cookie"], AUTH_TOKEN):
+            with self.subTest(canary=canary):
+                log.write_text(bounded + "\n" + canary, encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "disclosed a privacy canary"):
+                    verify.privacy(log)
