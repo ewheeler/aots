@@ -79,10 +79,24 @@ python3 "$script_dir/verify.py" archive image "$digest" "$SOURCE_COMMIT" image-i
 read -r image_id platform_digest < image-ids
 [[ $(docker image inspect --format '{{.Id}}' "$image_id") == "$image_id" ]]
 
-# Exercise the real default entrypoint on loopback in the verified image's
-# isolated network namespace; no ports, host mounts, or external inputs.
+# The isolated smoke uses a deliberately public, test-only credential, never a
+# deployment password. The image receives no host data or network access.
+mkdir auth
+python3 - <<'PY' > auth/dashboard-auth
+import ctypes
+
+crypt = ctypes.CDLL("libcrypt.so.1").crypt
+crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+crypt.restype = ctypes.c_char_p
+hashed = crypt(b"synthetic-dashboard-authorization-canary", b"$2b$10$......................")
+if not hashed or not hashed.startswith(b"$2b$10$"):
+    raise SystemExit("bcrypt is unavailable for the synthetic smoke fixture")
+print("synthetic:" + hashed.decode())
+PY
+chmod 0444 auth/dashboard-auth
 container=$(docker create --pull never --platform linux/amd64 --network none --cap-drop ALL \
-  --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 "$image_id")
+  --security-opt no-new-privileges --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 \
+  --mount "type=bind,src=$release_dir/auth,dst=/run/secrets/aots,readonly" "$image_id")
 docker start "$container" >/dev/null
 docker exec -i "$container" python - < "$script_dir/smoke.py" > smoke.json
 # Allow the entrypoint time to forward nginx's bounded access outcomes. Do not print either log sink.

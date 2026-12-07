@@ -15,7 +15,7 @@ from check_release import (
     ENVIRONMENT, MAIN, ROOT_OWNER_ID, ROOT_REPOSITORY, ROOT_REPOSITORY_ID, SOURCE_OWNER_ID,
     SOURCE_REPOSITORY_ID, SOURCE_URL, WORKFLOW_REF, require,
 )
-from smoke import CANARIES
+from smoke import AUTH_TOKEN, CANARIES
 
 INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
@@ -143,7 +143,8 @@ def scan(report, db, image_id, now):
 
 def privacy(log):
     text = log.read_text(encoding="utf-8")
-    require(not any(canary in text for canary in CANARIES.values()), "Container output disclosed a privacy canary")
+    require(not any(canary in text for canary in (*CANARIES.values(), AUTH_TOKEN)),
+            "Container output disclosed a privacy canary")
     require("Synthetic Dash request failed" in text, "No sanitized Dash failure diagnostic in container output")
     outcomes = set()
     for line in text.splitlines():
