@@ -18,7 +18,6 @@ resource vault 'Microsoft.KeyVault/vaults@2025-05-01' = {
     enableRbacAuthorization: true
     enableSoftDelete: true
     softDeleteRetentionInDays: 7
-    enablePurgeProtection: false
     enabledForDeployment: false
     enabledForDiskEncryption: false
     enabledForTemplateDeployment: false
