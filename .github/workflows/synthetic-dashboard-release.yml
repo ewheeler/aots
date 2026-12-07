@@ -1,0 +1,104 @@
+name: Synthetic dashboard private image release
+
+on:
+  workflow_dispatch:
+    inputs:
+      root_commit:
+        description: Exact current commit SHA of protected root main
+        required: true
+        type: string
+      source_commit:
+        description: Exact public upstream dashboard SHA recorded in the root gitlink
+        required: true
+        type: string
+      source_branch:
+        description: Upstream main or a retained aots-synthetic-* branch at the exact source SHA
+        required: true
+        type: string
+      review_mode:
+        description: Independent review, or the approved temporary owner waiver
+        required: true
+        default: independent-review
+        type: choice
+        options:
+          - independent-review
+          - temporary-owner-waiver
+
+permissions: {}
+concurrency:
+  group: synthetic-dashboard-release
+  cancel-in-progress: false
+
+env:
+  SOURCE_BRANCH: ${{ inputs.source_branch }}
+  ROOT_COMMIT: ${{ inputs.root_commit }}
+  SOURCE_COMMIT: ${{ inputs.source_commit }}
+  REVIEW_MODE: ${{ inputs.review_mode }}
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  preflight:
+    if: github.repository_id == '1260292823' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      review_policy: ${{ steps.gate.outputs.review_policy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      # Do not resolve the release environment until it is known to exist and be protected.
+      - name: Verify both source revisions and existing environment protection
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          policy=$(python3 .github/root-dashboard/check_release.py preflight)
+          printf 'review_policy=%s\n' "$policy" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: preflight
+    if: github.repository_id == '1260292823' && github.ref == 'refs/heads/main' && github.run_attempt == 1
+    environment: synthetic-dashboard-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+      deployments: read
+      id-token: write
+    env:
+      EXPECTED_REVIEW_POLICY: ${{ needs.preflight.outputs.review_policy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify recorded approval and both source revisions
+        id: review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_WAIVER_UNTIL: ${{ vars.AOTS_ROOT_DASHBOARD_WAIVER_UNTIL }}
+        run: |
+          set -euo pipefail
+          review=$(python3 .github/root-dashboard/check_release.py approved)
+          printf 'review=%s\n' "$review" >> "$GITHUB_OUTPUT"
+      - name: Build, verify, smoke-test offline, and scan one dashboard candidate
+        id: candidate
+        env:
+          RELEASE_REVIEW: ${{ steps.review.outputs.review }}
+        run: bash .github/root-dashboard/candidate.sh
+      - name: Publish dashboard image and digest evidence to the dedicated private registry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_WAIVER_UNTIL: ${{ vars.AOTS_ROOT_DASHBOARD_WAIVER_UNTIL }}
+          AZURE_CLIENT_ID: ${{ secrets.AOTS_ROOT_DASHBOARD_RELEASE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AOTS_ROOT_DASHBOARD_RELEASE_TENANT_ID }}
+          ACR_LOGIN_SERVER: ${{ secrets.AOTS_ROOT_DASHBOARD_ACR_LOGIN_SERVER }}
+          EXPECTED_RELEASE_SHA256: ${{ steps.candidate.outputs.release_sha256 }}
+        run: bash .github/root-dashboard/publish.sh

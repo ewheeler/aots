@@ -23,6 +23,9 @@ status: "Synthetic Stage A deployed; acceptance evidence pending"
 - No root PublicationManifest v2 integration or HTML/PNG privacy enforcement exists.
 - No operational persistence writer, scheduled ingestion, recipient outbox, provider delivery, real send, or legacy cutover is active.
 - No shared production alert-platform stack, subscription deployment, or delivery workload is provisioned.
+- No separately released synthetic Azure deployment of the forecast, impact, Data API, dashboard, Portable Report Flow, or V1 policy runner has been verified. Local tests and non-publishing image builds are not deployments.
+- Root-hosted protected releases are authorized for synthetic components but are not yet configured. Forecast and dashboard synthetic inputs are pinned to retained upstream review branches; root approval does not establish upstream `main` approval. Private Data API and orchestration repositories still need an authorized checkout path.
+- The synthetic dashboard is an isolated Dash surface with the tile renderer; it does not run the operational dashboard pages. Its eventual deployment would not validate or replace the production dashboard.
 
 ## Active Planning
 
