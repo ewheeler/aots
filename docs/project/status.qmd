@@ -14,6 +14,7 @@ status: "Synthetic Stage A deployed; acceptance evidence pending"
 - V2 contract, canonicalization, synthetic-vector, frozen-V1, identity-retention, and independent root-verification readiness is implemented. Exact evidence belongs to the [Alert Product V2 Readiness Reference](../reference/alert-product-v2-readiness.qmd).
 - Data API (added 2026-10-26): the separate pinned FastAPI service provides read-only catalog discovery, raw forecast hazards, processed exposure, reference datasets, and protected source-file downloads from Azure Blob Storage. Its routes and authentication boundary are in the [Data API reference](../reference/data-api.qmd); it is not part of the root Portable Report Flow.
 - The Stage A consultation runner generates a deterministic synthetic review ZIP and uses managed identity with version-bound release input, conditional output writes, checksums, and a final result marker. The Azure foundation and manual Job are deployed; three synthetic executions matched their release, private output, and terminal telemetry. The initial release was not independently approved and milestone acceptance remains open. See the [Azure Alert Execution Plan](azure-alert-execution-plan.qmd).
+- The manual Azure Job `job-aots-synthetic-forecast` completed synthetic execution `job-aots-synthetic-forecast-j385s42`, reporting four track rows and four polygons from generated BUFR. Its [protected release](https://github.com/ewheeler/aots/actions/runs/47843447316) used the temporary owner waiver and unsigned evidence; independent review is restored. Output was ephemeral, with no Snowflake or durable handoff.
 
 ## Runtime Absent
 
@@ -23,8 +24,8 @@ status: "Synthetic Stage A deployed; acceptance evidence pending"
 - No root PublicationManifest v2 integration or HTML/PNG privacy enforcement exists.
 - No operational persistence writer, scheduled ingestion, recipient outbox, provider delivery, real send, or legacy cutover is active.
 - No shared production alert-platform stack, subscription deployment, or delivery workload is provisioned.
-- No separately released synthetic Azure deployment of the forecast, impact, Data API, dashboard, Portable Report Flow, or V1 policy runner has been verified. Local tests and non-publishing image builds are not deployments.
-- Root-hosted synthetic forecast and dashboard releases have separate protected environments, private registries, and scoped release and pull identities. The root branch pins retained upstream review branches; root approval does not establish upstream `main` approval. The environment owner-only approval exception is temporary and does not authorize real data or sending. Private Data API and orchestration repositories still need an authorized checkout path.
+- No separately released synthetic Azure deployment of impact, Data API, dashboard, Portable Report Flow, or V1 policy runner has been verified. Local tests and non-publishing image builds are not deployments.
+- Root-hosted synthetic forecast and dashboard releases have separate protected environments, private registries, and scoped release and pull identities. The root branch pins retained upstream review branches; root approval does not establish upstream `main` approval. The dashboard environment owner-only approval exception is temporary and does not authorize real data or sending. Private Data API and orchestration repositories still need an authorized checkout path.
 - The synthetic dashboard is an isolated Dash surface with the tile renderer; it does not run the operational dashboard pages. Its eventual deployment would not validate or replace the production dashboard.
 
 ## Active Planning
