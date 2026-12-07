@@ -1,5 +1,6 @@
 """Exercise the release image's actual loopback origin inside its network namespace."""
 
+import gzip
 import io
 import json
 import os
@@ -110,9 +111,10 @@ def check_dash_and_tiles():
         pixels.append(pixel)
 
         base = f"/tiles/mercator/ZZZ/SYNTHETIC/{run}/14"
-        status, _, data = get_or_post(f"{base}/8192/8191.pbf?wind_threshold=34")
-        require(status == 200, "Synthetic vector tile did not load through nginx")
-        features = mapbox_vector_tile.decode(data)["tiles"]["features"]
+        status, headers, data = get_or_post(f"{base}/8192/8191.pbf?wind_threshold=34")
+        require(status == 200 and headers.get("content-type") == "application/x-protobuf" and
+                headers.get("content-encoding") == "gzip", "Synthetic vector tile did not load as gzip through nginx")
+        features = mapbox_vector_tile.decode(gzip.decompress(data))["tiles"]["features"]
         require(len(features) == 1 and features[0]["geometry"]["type"] == "Polygon" and
                 features[0]["properties"]["POPULATION"] == 17 and features[0]["properties"]["E_POPULATION"] == exposure,
                 "Synthetic vector tile does not match the selected forecast")
