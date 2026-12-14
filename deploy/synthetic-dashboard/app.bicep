@@ -107,6 +107,13 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
               timeoutSeconds: 3
               failureThreshold: 3
             }
+            {
+              type: 'Readiness'
+              httpGet: { path: '/health', port: 8000 }
+              periodSeconds: 5
+              timeoutSeconds: 3
+              failureThreshold: 3
+            }
           ]
         }
       ]

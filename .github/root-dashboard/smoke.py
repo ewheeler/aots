@@ -17,9 +17,13 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 CANARIES = {kind: f"synthetic-dashboard-{kind}-canary" for kind in
-            ("path", "query", "referer", "cookie", "authorization", "callback", "malformed")}
+            ("path", "query", "referer", "cookie", "authorization", "wrong-user", "wrong-password",
+             "callback", "malformed")}
 AUTH_TOKEN = base64.b64encode(f"synthetic:{CANARIES['authorization']}".encode()).decode()
 AUTH_HEADER = f"Basic {AUTH_TOKEN}"
+WRONG_AUTH_TOKEN = base64.b64encode(f"{CANARIES['wrong-user']}:{CANARIES['wrong-password']}".encode()).decode()
+AUTH_CANARIES = (AUTH_TOKEN, WRONG_AUTH_TOKEN, CANARIES["authorization"], CANARIES["wrong-user"],
+                 CANARIES["wrong-password"])
 HEADERS = {"Referer": f"https://example.invalid/{CANARIES['referer']}",
            "Cookie": f"probe={CANARIES['cookie']}", "Authorization": AUTH_HEADER}
 FORECASTS = (("20500101000000", 3, "01 Jan 2050 00:00"), ("20500101060000", 12, "01 Jan 2050 06:00"))
@@ -68,9 +72,8 @@ def wait_for_origin():
 
 def check_authentication():
     require(get_or_post("/health", authenticated=False)[0] == 200, "Unauthenticated health check failed")
-    wrong = base64.b64encode(b"synthetic:incorrect-password").decode()
-    for path in ("/", "/_dash-layout", "/tiles/", "/report"):
-        for headers in (None, {"Authorization": f"Basic {wrong}"}):
+    for path in ("/", "/_dash-layout", "/tiles/", "/report", "/health/", "/unexpected-route"):
+        for headers in (None, {"Authorization": f"Basic {WRONG_AUTH_TOKEN}"}):
             status, response_headers, _ = get_or_post(path, headers=headers, authenticated=False)
             require(status == 401 and response_headers.get("www-authenticate", "").startswith("Basic "),
                     "Dashboard route did not reject missing or incorrect credentials")
@@ -176,7 +179,7 @@ def check_failure_paths():
     require(stat.S_IMODE(runtime.stat().st_mode) == 0o700 and stat.S_IMODE(errors.stat().st_mode) == 0o600,
             "Native nginx diagnostics did not remain in a mode-restricted local sink")
     log = errors.read_text(encoding="utf-8")
-    require(AUTH_TOKEN not in log and CANARIES["authorization"] not in log,
+    require(not any(canary in log for canary in AUTH_CANARIES),
             "Native nginx diagnostics disclosed authentication credentials")
     require(any("upstream timed out" in line and all(CANARIES[key] in line for key in ("path", "query", "referer"))
                 for line in log.splitlines()), "The native sink did not prove request-bearing upstream diagnostics")
