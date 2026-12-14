@@ -37,7 +37,11 @@ jobs:
         run: az bicep install --version v0.42.1
 
       - name: Run tests
-        run: uv run --frozen pytest --ignore=tests/aots_portable_reports/test_alert_product_v2_readiness.py
+        run: >-
+          uv run --frozen pytest tests
+          .github/operational-dashboard/test_gate.py
+          .github/operational-dashboard/test_artifacts.py
+          --ignore=tests/aots_portable_reports/test_alert_product_v2_readiness.py
 
       - name: Render docs
         run: quarto render docs
