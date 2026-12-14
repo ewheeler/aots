@@ -9,7 +9,7 @@ status: current
 
 - A checkout of this repository.
 - Python 3.11 or 3.12, `uv`, Git, and Quarto on `PATH`.
-- GitHub/SSH access to the private `Ahead-of-the-Storm-DataAPI` submodule. The synthetic workflow needs no API key.
+- GitHub access to the private `Ahead-of-the-Storm-DataAPI` and `Ahead-of-the-Storm-ORCHESTRATION` submodules. The synthetic workflow needs no API key.
 - No Snowflake credentials unless you plan to export a real baseline.
 
 ## Steps
@@ -20,7 +20,9 @@ status: current
    git submodule update --init --recursive --depth 1
    ```
 
-The API submodule is private, so configure SSH access before initializing all submodules. In GitHub Actions, `SUBMODULES_TOKEN` must have read access to this repository for the existing recursive checkout to succeed.
+The Data API and Orchestration submodules are private, so configure access before initializing all submodules. In GitHub Actions, pull-request checks do not use private credentials and exclude the Orchestration-dependent V2 readiness test module. After review and merge to `main`, the `private-source-ci` environment runs that entire module against the pinned private sources. The protected test step reports only pass or fail in public logs; authorized developers can run the module locally for full diagnostics.
+
+The repository owner configures `private-source-ci` with independent review and a `main`-only branch policy, then adds the private keys as environment secrets `DATAAPI_DEPLOY_KEY` and `ORCHESTRATION_DEPLOY_KEY`. The upstream repository owner must register each corresponding public key as a read-only deploy key. Do not add the private keys as repository-wide secrets or expose them to pull requests.
 
 The shallow checkout retrieves the pinned submodule revisions without their full upstream histories.
 

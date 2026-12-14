@@ -3,15 +3,23 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   test-and-docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ secrets.SUBMODULES_TOKEN }}
-          submodules: recursive
+          persist-credentials: false
+
+      - name: Check out public submodules
+        run: |
+          git submodule update --init --depth 1 -- \
+            Ahead-of-the-Storm-DATAPIPELINE TC-ECMWF-Forecast-Pipeline Ahead-of-the-Storm
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -29,7 +37,63 @@ jobs:
         run: az bicep install --version v0.42.1
 
       - name: Run tests
-        run: uv run --frozen pytest
+        run: uv run --frozen pytest --ignore=tests/aots_portable_reports/test_alert_product_v2_readiness.py
 
       - name: Render docs
         run: quarto render docs
+
+  private-source-tests:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: test-and-docs
+    runs-on: ubuntu-latest
+    environment: private-source-ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Require both private-source keys
+        env:
+          DATAAPI_KEY: ${{ secrets.DATAAPI_DEPLOY_KEY }}
+          ORCHESTRATION_KEY: ${{ secrets.ORCHESTRATION_DEPLOY_KEY }}
+        run: |
+          test -n "$DATAAPI_KEY"
+          test -n "$ORCHESTRATION_KEY"
+
+      - name: Resolve pinned private source revisions
+        id: pins
+        run: |
+          echo "dataapi=$(git rev-parse HEAD:Ahead-of-the-Storm-DataAPI)" >> "$GITHUB_OUTPUT"
+          echo "orchestration=$(git rev-parse HEAD:Ahead-of-the-Storm-ORCHESTRATION)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out pinned Data API
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: felixschwebel/Ahead-of-the-Storm-DataAPI
+          ref: ${{ steps.pins.outputs.dataapi }}
+          path: Ahead-of-the-Storm-DataAPI
+          ssh-key: ${{ secrets.DATAAPI_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - name: Check out pinned orchestration
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: felixschwebel/Ahead-of-the-Storm-ORCHESTRATION
+          ref: ${{ steps.pins.outputs.orchestration }}
+          path: Ahead-of-the-Storm-ORCHESTRATION
+          ssh-key: ${{ secrets.ORCHESTRATION_DEPLOY_KEY }}
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v5
+      - run: uv python install 3.11
+      - name: Verify pinned orchestration contracts
+        run: |
+          umask 077
+          log="$RUNNER_TEMP/private-source-pytest.log"
+          trap 'rm -f "$log"' EXIT
+          if uv run --frozen pytest tests/aots_portable_reports/test_alert_product_v2_readiness.py >"$log" 2>&1; then
+            echo "Private-source tests passed."
+          else
+            echo "Private-source tests failed; run the module locally for diagnostics."
+            exit 1
+          fi
