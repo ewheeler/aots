@@ -291,9 +291,10 @@ def test_nginx_startup_errors_are_sanitized():
 
 
 def test_gateway_stops_if_log_relay_cannot_write():
-    with _container("--entrypoint", "/bin/bash", command=(
-        "-c", "exec /usr/local/bin/aots-gateway "
-        "2> >(printf '%s\\n' \"$BASHPID\" > /tmp/test-log-sink.pid; exec cat >&2)",
+    with _container("--entrypoint", "/bin/sh", command=(
+        "-c", "mkfifo /tmp/test-log-sink; "
+        "cat /tmp/test-log-sink >&2 & echo $! > /tmp/test-log-sink.pid; "
+        "exec /usr/local/bin/aots-gateway 2>/tmp/test-log-sink",
     )) as (container, port):
         _docker("exec", container, "/bin/sh", "-c", 'kill -KILL "$(cat /tmp/test-log-sink.pid)"')
         try:
