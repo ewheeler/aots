@@ -2,7 +2,7 @@ targetScope = 'resourceGroup'
 
 @description('New dashboard name; do not use the name of the existing operational app.')
 param appName string
-@description('New, dedicated dashboard managed identity name.')
+@description('Existing dedicated identity created by the dashboard secrets foundation.')
 param identityName string
 param location string
 param tags object
@@ -43,10 +43,8 @@ var workloadTags = union(tags, { workload: 'operational-dashboard' })
 resource registry 'Microsoft.ContainerRegistry/registries@2023-07-01' existing = {
   name: registryName
 }
-resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
   name: identityName
-  location: location
-  tags: workloadTags
 }
 resource registryPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
   name: guid(registry.id, identity.id, 'AcrPull')

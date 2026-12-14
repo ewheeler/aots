@@ -32,6 +32,7 @@ def template():
 def test_dashboard_is_private_by_default_and_uses_managed_identity(template):
     assert template["parameters"]["publicAccessEnabled"]["defaultValue"] is False
     resources = template["resources"]
+    assert all(item["type"] != "Microsoft.ManagedIdentity/userAssignedIdentities" for item in resources)
     app = next(item for item in resources if item["type"] == "Microsoft.Web/sites")
     assert app["identity"]["type"] == "UserAssigned"
     assert app["properties"]["httpsOnly"] is True
